@@ -1,0 +1,6 @@
+{
+  "name": "Rafiq AI",
+  "description": "مساعد ذكي لطلاب الثانوية لتنظيم الوقت والمذاكرة بالصوت وتحويل المهام والدروس إلى جدول مرتب حسب الأولوية مع التخزين السحابي.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

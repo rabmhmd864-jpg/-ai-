@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && (
+        request.auth.token.email_verified == true ||
+        ('firebase' in request.auth.token && request.auth.token.firebase.sign_in_provider == 'facebook.com')
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'displayName',
+        'email',
+        'photoURL',
+        'provider',
+        'gradeLevel',
+        'studyGoalMinutes',
+        'reminderEnabled',
+        'storageUsedBytes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'displayName',
+        'email',
+        'photoURL',
+        'provider',
+        'gradeLevel',
+        'studyGoalMinutes',
+        'reminderEnabled',
+        'storageUsedBytes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isBoundedString(data.displayName, 1, 80)
+      && isBoundedString(data.email, 0, 160)
+      && isBoundedString(data.photoURL, 0, 500)
+      && data.provider in ['google', 'facebook', 'guest']
+      && isBoundedString(data.gradeLevel, 1, 60)
+      && data.studyGoalMinutes is number
+      && data.studyGoalMinutes >= 15
+      && data.studyGoalMinutes <= 720
+      && data.reminderEnabled is bool
+      && data.storageUsedBytes is number
+      && data.storageUsedBytes >= 0
+      && data.storageUsedBytes <= 5242880
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'subject',
+        'timeLabel',
+        'hour24',
+        'durationMinutes',
+        'priority',
+        'timeframe',
+        'scheduledDate',
+        'completed',
+        'notes',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'subject',
+        'timeLabel',
+        'hour24',
+        'durationMinutes',
+        'priority',
+        'timeframe',
+        'scheduledDate',
+        'completed',
+        'notes',
+        'source',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isBoundedString(data.title, 1, 140)
+      && isBoundedString(data.subject, 1, 40)
+      && isBoundedString(data.timeLabel, 1, 30)
+      && data.hour24 is number
+      && data.hour24 >= 0
+      && data.hour24 <= 23
+      && data.durationMinutes is number
+      && data.durationMinutes >= 5
+      && data.durationMinutes <= 360
+      && data.priority in ['high', 'medium', 'low']
+      && data.timeframe in ['today', 'tomorrow', 'week']
+      && isValidDateString(data.scheduledDate)
+      && data.completed is bool
+      && isBoundedString(data.notes, 0, 500)
+      && data.source in ['voice', 'text', 'manual', 'sample']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyNote(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'content',
+        'subject',
+        'kind',
+        'sizeBytes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'content',
+        'subject',
+        'kind',
+        'sizeBytes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isBoundedString(data.title, 1, 120)
+      && isBoundedString(data.content, 1, 3000)
+      && isBoundedString(data.subject, 1, 40)
+      && data.kind in ['transcript', 'note', 'summary']
+      && data.sizeBytes is number
+      && data.sizeBytes >= 0
+      && data.sizeBytes <= 16384
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // User profile & storage metadata (PII isolated, owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'gradeLevel',
+            'studyGoalMinutes',
+            'reminderEnabled',
+            'storageUsedBytes',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Prioritized study tasks subcollection
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidStudyTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidStudyTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Toggle completion
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+            // Action: Edit task schedule & details
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'subject',
+              'timeLabel',
+              'hour24',
+              'durationMinutes',
+              'priority',
+              'timeframe',
+              'scheduledDate',
+              'notes',
+              'completed',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+
+      // Personal storage vault: voice transcripts, notes & summaries
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'content',
+            'subject',
+            'kind',
+            'sizeBytes',
+            'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(noteId);
+      }
+    }
+  }
+}

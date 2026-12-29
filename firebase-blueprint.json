@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile, preferences, and cloud storage metadata",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated user UID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student display name"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "User email address (PII, owner-only)"
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Profile avatar URL"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google", "facebook", "guest"],
+          "description": "Authentication provider"
+        },
+        "gradeLevel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "High school grade level"
+        },
+        "studyGoalMinutes": {
+          "type": "number",
+          "description": "Daily study goal in minutes (15 to 720)"
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether reminders are enabled"
+        },
+        "storageUsedBytes": {
+          "type": "number",
+          "description": "Approximate total stored bytes for user data (0 to 5242880)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "photoURL",
+        "provider",
+        "gradeLevel",
+        "studyGoalMinutes",
+        "reminderEnabled",
+        "storageUsedBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "A prioritized high-school study task or lesson",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID matching parent path"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Task or lesson title"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Subject name"
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Formatted Arabic time label"
+        },
+        "hour24": {
+          "type": "number",
+          "description": "24-hour slot integer (0 to 23)"
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Estimated study duration in minutes (5 to 360)"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["high", "medium", "low"],
+          "description": "Task priority level"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["today", "tomorrow", "week"],
+          "description": "Schedule horizon bucket"
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO date string YYYY-MM-DD"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion state"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional AI or student study tip/note"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["voice", "text", "manual", "sample"],
+          "description": "How the task was created"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subject",
+        "timeLabel",
+        "hour24",
+        "durationMinutes",
+        "priority",
+        "timeframe",
+        "scheduledDate",
+        "completed",
+        "notes",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Saved voice transcripts, study summaries, and archived notes in personal storage vault",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID matching parent path"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Note title"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Note or voice transcript body"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Associated subject"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["transcript", "note", "summary"],
+          "description": "Saved item type"
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "UTF-8 byte size of stored record (0 to 16384)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "content",
+        "subject",
+        "kind",
+        "sizeBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile and storage metadata belonging strictly to the authenticated student"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Prioritized study tasks owned by the authenticated student"
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Saved notes, voice transcripts, and summaries inside the student storage vault"
+    }
+  }
+}
